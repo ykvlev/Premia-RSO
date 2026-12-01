@@ -1063,10 +1063,15 @@ export function ApplyFlow({ schemas = {} }: { schemas?: Record<string, NomField[
     try {
       const raw = localStorage.getItem(DRAFT_KEY);
       if (raw) {
-        const saved = JSON.parse(raw) as Partial<FormState>;
+        const saved = JSON.parse(raw) as Partial<FormState> & {
+          _dyn?: Record<string, string>;
+        };
         // черновик значим, если что-то заполнено
         const meaningful =
-          saved.nomination || saved.applicantFio || saved.nomLastName;
+          saved.nomination ||
+          saved.applicantFio ||
+          saved.nomLastName ||
+          (saved._dyn && Object.values(saved._dyn).some((v) => v?.trim()));
         if (meaningful) setDraftFound(true);
       }
     } catch {
@@ -1074,11 +1079,14 @@ export function ApplyFlow({ schemas = {} }: { schemas?: Record<string, NomField[
     }
   }, []);
 
-  // автосохранение (дебаунс) — пока заявка не отправлена
+  // автосохранение (дебаунс) — пока заявка не отправлена.
+  // Ответы по номинации (dyn) тоже сохраняем: это самые длинные тексты,
+  // и при обновлении страницы они не должны теряться.
   useEffect(() => {
     if (submitted) return;
+    const hasDyn = Object.values(dyn).some((v) => v?.trim());
     const hasContent =
-      form.nomination || form.applicantFio || form.nomLastName || form.descActivity;
+      form.nomination || form.applicantFio || form.nomLastName || form.descActivity || hasDyn;
     if (!hasContent) return;
     const t = setTimeout(() => {
       try {
@@ -1091,22 +1099,39 @@ export function ApplyFlow({ schemas = {} }: { schemas?: Record<string, NomField[
         void _p;
         void _c1;
         void _c2;
-        localStorage.setItem(DRAFT_KEY, JSON.stringify({ ...rest, _page: page }));
+        const dynDraft = Object.fromEntries(
+          Object.entries(dyn).filter(([, v]) => typeof v === "string" && v.trim()),
+        );
+        localStorage.setItem(
+          DRAFT_KEY,
+          JSON.stringify({ ...rest, _page: page, _dyn: dynDraft }),
+        );
         setDraftSaved(true);
       } catch {
         /* ignore */
       }
     }, 600);
     return () => clearTimeout(t);
-  }, [form, page, submitted]);
+  }, [form, dyn, page, submitted]);
 
   const restoreDraft = () => {
     try {
       const raw = localStorage.getItem(DRAFT_KEY);
       if (raw) {
-        const saved = JSON.parse(raw) as Partial<FormState> & { _page?: number };
-        const { _page, ...fields } = saved;
+        const saved = JSON.parse(raw) as Partial<FormState> & {
+          _page?: number;
+          _dyn?: Record<string, string>;
+        };
+        const { _page, _dyn, ...fields } = saved;
         setForm((f) => ({ ...f, ...fields, nomPhoto: null }));
+        if (_dyn && typeof _dyn === "object") {
+          setDyn((d) => ({
+            ...d,
+            ...Object.fromEntries(
+              Object.entries(_dyn).filter(([, v]) => typeof v === "string"),
+            ),
+          }));
+        }
         if (typeof _page === "number") setPage(Math.max(0, Math.min(2, _page)));
       }
     } catch {
@@ -1386,7 +1411,11 @@ export function ApplyFlow({ schemas = {} }: { schemas?: Record<string, NomField[
       }
       else setSubmitError(res.error || "Не удалось отправить заявку");
     } catch {
-      setSubmitError("Ошибка сети. Попробуйте ещё раз.");
+      // Частая причина «сетевой» ошибки — страница открыта до обновления сайта:
+      // старый JS ссылается на Server Action, которого уже нет в новой сборке.
+      setSubmitError(
+        "Не удалось отправить. Если страница была открыта давно — обновите её и попробуйте снова, черновик сохранится.",
+      );
     } finally {
       setSubmitting(false);
     }
@@ -2477,9 +2506,26 @@ export function ApplyFlow({ schemas = {} }: { schemas?: Record<string, NomField[
                   </div>
 
                   {submitError && (
-                    <p style={{ color: "#ff6b6b", fontSize: 14, fontFamily: F }}>
-                      {submitError}
-                    </p>
+                    <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 12 }}>
+                      <p style={{ color: "#ff6b6b", fontSize: 14, fontFamily: F }}>{submitError}</p>
+                      <button
+                        type="button"
+                        onClick={() => window.location.reload()}
+                        style={{
+                          background: "transparent",
+                          color: "#8ab4ff",
+                          fontSize: 14,
+                          fontFamily: F,
+                          fontWeight: 500,
+                          padding: "6px 14px",
+                          border: "1px solid #8ab4ff55",
+                          borderRadius: 999,
+                          cursor: "pointer",
+                        }}
+                      >
+                        Обновить страницу
+                      </button>
+                    </div>
                   )}
                   <div style={{ display: "flex", gap: 12, paddingTop: 8 }}>
                     {backBtn(1)}
