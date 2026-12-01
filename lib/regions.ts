@@ -100,7 +100,8 @@ export const REGIONS = [
 export const SUBJECT_COUNT = REGIONS.filter((r) => r !== "Другой регион").length;
 
 const normalize = (s: string) =>
-  s.trim().toLowerCase().replace(/ё/g, "е").replace(/\s+/g, " ");
+  s.trim().toLowerCase().replace(/ё/g, "е").replace(/\s+/g, " ")
+    .replace(/\s*[‐‑‒–—−-]\s*/g, "-");
 
 /**
  * Приводит произвольно введённый регион к каноническому названию из REGIONS.

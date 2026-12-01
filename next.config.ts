@@ -2,9 +2,6 @@ import type { NextConfig } from "next";
 
 const isDev = process.env.NODE_ENV !== "production";
 
-// SmartCaptcha (Yandex) — источники скрипта/фрейма/соединений капчи.
-// ВАЖНО: виджет грузится с smartcaptcha.cloud.yandex.ru (см. components/apply/smart-captcha.tsx).
-const CAPTCHA = "https://smartcaptcha.cloud.yandex.ru";
 const SENTRY = "https://browser.sentry-cdn.com";
 const YM = "https://mc.yandex.ru https://mc.yandex.com";
 const VK = "https://unpkg.com https://id.vk.com https://vk.com";
@@ -22,12 +19,12 @@ const csp = [
   `object-src 'none'`,
   `frame-ancestors 'none'`,
   `form-action 'self'`,
-  `img-src 'self' data: blob: ${CAPTCHA} ${YM} ${VK}`,
+  `img-src 'self' data: blob: ${YM} ${VK}`,
   `font-src 'self' data:`,
-  `style-src 'self' 'unsafe-inline' ${CAPTCHA}`,
-  `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ""} ${CAPTCHA} ${SENTRY} ${YM} ${VK}`,
-  `connect-src 'self' ${CAPTCHA} https://*.sentry.io ${YM} ${VK}`,
-  `frame-src 'self' ${CAPTCHA} ${VK}`,
+  `style-src 'self' 'unsafe-inline'`,
+  `script-src 'self' 'unsafe-inline'${isDev ? " 'unsafe-eval'" : ""} ${SENTRY} ${YM} ${VK}`,
+  `connect-src 'self' https://*.sentry.io ${YM} ${VK}`,
+  `frame-src 'self' ${VK}`,
   `worker-src 'self' blob:`,
   `upgrade-insecure-requests`,
 ].join("; ");
@@ -49,6 +46,11 @@ const nextConfig: NextConfig = {
     // Server Action 1 МБ — из-за этого отправка заявки с PDF падала «Ошибкой сети».
     // Держим запас над максимальным файлом (несколько вложений + поля формы).
     serverActions: { bodySizeLimit: "25mb" },
+    // proxy.ts перехватывает все запросы, включая /apply, и у него свой лимит
+    // тела — по умолчанию 10 МБ. Тело сверх него молча обрезается (без 413),
+    // multipart-парсер падает, и клиент видит только «Ошибку сети». Поэтому
+    // лимит proxy должен быть выше bodySizeLimit Server Action.
+    proxyClientMaxBodySize: "30mb",
   },
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders }];

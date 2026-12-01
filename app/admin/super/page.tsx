@@ -197,8 +197,6 @@ export default async function SuperPage() {
       { key: "AUTH_SECRET", secret: true },
       { key: "NEXTAUTH_SECRET", secret: true },
       { key: "NEXT_PUBLIC_BASE_URL", secret: false },
-      { key: "NEXT_PUBLIC_SMARTCAPTCHA_CLIENT_KEY", secret: false },
-      { key: "SMARTCAPTCHA_SERVER_KEY", secret: true },
       { key: "TELEGRAM_BOT_TOKEN", secret: true },
       { key: "TELEGRAM_CHAT_ID", secret: false },
       { key: "SMTP_HOST", secret: false },
@@ -306,9 +304,6 @@ export default async function SuperPage() {
       },
       features: {
         db: !!process.env.DATABASE_URL,
-        captcha:
-          !!process.env.NEXT_PUBLIC_SMARTCAPTCHA_CLIENT_KEY &&
-          !!process.env.SMARTCAPTCHA_SERVER_KEY,
         telegram: !!process.env.TELEGRAM_BOT_TOKEN && !!process.env.TELEGRAM_CHAT_ID,
         mail: !!process.env.SMTP_HOST,
         storage: !!process.env.S3_ENDPOINT && !!process.env.S3_BUCKET,
@@ -492,7 +487,6 @@ export default async function SuperPage() {
     const CRITICAL_ENV: { key: string; secret: boolean }[] = [
       { key: "DATABASE_URL", secret: true }, { key: "AUTH_SECRET", secret: true },
       { key: "NEXTAUTH_SECRET", secret: true }, { key: "NEXT_PUBLIC_BASE_URL", secret: false },
-      { key: "NEXT_PUBLIC_SMARTCAPTCHA_CLIENT_KEY", secret: false }, { key: "SMARTCAPTCHA_SERVER_KEY", secret: true },
       { key: "TELEGRAM_BOT_TOKEN", secret: true }, { key: "TELEGRAM_CHAT_ID", secret: false },
       { key: "SMTP_HOST", secret: false }, { key: "SMTP_USER", secret: false },
       { key: "SMTP_PASS", secret: true }, { key: "S3_ENDPOINT", secret: false },
@@ -512,7 +506,7 @@ export default async function SuperPage() {
         rssMB: toMB(mem.rss), heapUsedMB: toMB(mem.heapUsed), heapTotalMB: toMB(mem.heapTotal),
         totalMemMB: toMB(os.totalmem()), freeMemMB: toMB(os.freemem()), dbPingMs,
       },
-      features: { db: false, captcha: false, telegram: false, mail: false, storage: false, dadata: false },
+      features: { db: false, telegram: false, mail: false, storage: false, dadata: false },
       activeSeason: null, perf, errors, users: [], failedByIp: [], requests: [], reqStats,
       env: { critical: CRITICAL_ENV.map((e) => ({ key: e.key, set: false, secret: e.secret, preview: "—" })), allKeys: Object.keys(process.env).sort(), deps },
       seasons: [], tables: [],

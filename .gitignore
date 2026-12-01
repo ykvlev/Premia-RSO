@@ -65,3 +65,6 @@ dev*.log
 
 # SSH key
 *.pem.pub
+
+# артефакты генерации слайдов
+.codex-slides/

@@ -69,7 +69,6 @@
 │     └── Выбирает номинацию         │                                  │
 │     └── Заполняет форму            │                                  │
 │     └── Загружает файлы            │                                  │
-│     └── Проходит SmartCaptcha      │                                  │
 │     └── Получает подтверждение     │                                  │
 │                                    │                                  │
 │  3. Ждёт статус                    │                                  │
@@ -105,7 +104,7 @@
 │              │                  │                  │                │
 │  • Hero      │  • 3-step wizard │  • Таблица       │ • Закреплённые │
 │  • 13 номин. │  • Динам. поля   │  • Статусы       │    заявки      │
-│  • Таймер    │  • SmartCaptcha  │  • Рейтинг       │  • Оценка      │
+│  • Таймер    │  • Антифлуд      │  • Рейтинг       │  • Оценка      │
 │  • Статист.  │  • S3 загрузка   │  • XLSX экспорт  │    по критериям│
 │  • Навигац.  │  • Валидация     │  • Рассылка      │  • Прогресс    │
 │              │                  │  • Протокол      │  • Самоотвод   │
@@ -278,7 +277,6 @@ erDiagram
 | **Тёмный лендинг** | Анимированная страница с таймером, 3D-эффектами, live-статистикой из БД |
 | **3-step wizard** | Пошаговая форма: выбор номинации → заполнение данных → отправка |
 | **Динамические поля** | Форма рендерится из JSON-схемы номинации — без правок кода |
-| **SmartCaptcha** | Защита Яндексом от ботов при подаче заявок |
 | **Личный кабинет** | Статус заявки, экспертные комментарии, скачивание сертификата |
 | **Статус-чекер** | Публичная проверка статуса по ID + email без авторизации |
 | **Сертификат** | A4-сертификат финалиста/победителя с QR-верификацией |
@@ -366,10 +364,8 @@ erDiagram
 │  ─────────────    X-Content-Type-Options: nosniff       │
 │  AUTH             NextAuth v5 + bcrypt + JWT            │
 │  ─────────────    Server-side role check (every route)  │
-│  RATE LIMIT       In-memory anti-brute-force (login)    │
+│  RATE LIMIT       Login and application submission     │
 │  ─────────────    Per-IP + per-email tracking           │
-│  CAPTCHA          Yandex SmartCaptcha                   │
-│  ─────────────    Applied to application submission     │
 │  VALIDATION       Zod (server + client, double-check)   │
 │  ─────────────    INN 10/12, OGRN, email, phone         │
 │  AUDIT            ApplicationEvent (every mutation)     │
@@ -461,7 +457,7 @@ Premia-RSO/
 ├── components/                 # React-компоненты
 │   ├── landing/                # Лендинг (dark-landing.tsx)
 │   ├── admin/                  # UI админки
-│   ├── apply/                  # Форма заявки + SmartCaptcha
+│   ├── apply/                  # Форма заявки
 │   ├── jury/                   # UI жюри
 │   └── ui/                     # shadcn/ui primitives
 ├── lib/                        # Бизнес-логика
@@ -471,7 +467,6 @@ Premia-RSO/
 │   ├── storage.ts              # S3 / local file storage
 │   ├── email.ts                # HTML-шаблоны писем
 │   ├── mail.ts                 # Nodemailer transport
-│   ├── captcha.ts              # Яндекс SmartCaptcha
 │   ├── rate-limit.ts           # Anti-brute-force
 │   ├── observability.ts        # Метрики, ошибки
 │   └── telegram.ts             # Telegram-бот уведомления
@@ -581,7 +576,7 @@ npm run dev
 - [x] Супер-админ панель (KPI)
 - [x] Личный кабинет участника
 - [x] Сертификаты с QR-кодом
-- [x] SmartCaptcha (Яндекс)
+- [x] Ограничение частоты подачи заявок (антифлуд)
 - [x] S3 хранилище (Yandex OS)
 - [x] Email-шаблоны (branded HTML)
 - [x] Telegram-бот уведомления

@@ -1,4 +1,6 @@
 import { z } from "zod";
+import { canonicalRegion, REGIONS } from "./regions";
+import { APPLICATION_TEXT_LIMIT, applicationTextLength, normalizeApplicationText } from "./application-text";
 
 /**
  * Zod-схемы заявки (SPEC §7 п.6): общие для клиента и сервера.
@@ -31,7 +33,10 @@ export const commonFieldsSchema = z.object({
     .regex(/^(\d{13}|\d{15})$/, "ОГРН — 13 или 15 цифр")
     .or(z.literal(""))
     .optional(),
-  region: z.string().trim().min(2, "Укажите регион"),
+  region: z.string().transform(canonicalRegion).refine(
+    (value) => REGIONS.includes(value) && value !== "Другой регион",
+    "Выберите субъект Российской Федерации",
+  ),
   activityField: z.string().trim().optional(),
   contactFio: z.string().trim().min(5, "Укажите ФИО контактного лица"),
   position: z.string().trim().optional(),
@@ -88,8 +93,11 @@ export function buildPayloadSchema(fields: FormField[]) {
         break;
       default: {
         // text | textarea
-        const base = z.string().trim();
-        s = f.required ? base.min(1, "Обязательное поле") : base.optional();
+        const base = z.string().transform(normalizeApplicationText)
+          .refine((v) => !f.required || v.length > 0, "Обязательное поле")
+          .refine((v) => applicationTextLength(v) <= APPLICATION_TEXT_LIMIT,
+            `Максимум ${APPLICATION_TEXT_LIMIT} символов`);
+        s = f.required ? base : base.optional();
       }
     }
     shape[f.name] = s;

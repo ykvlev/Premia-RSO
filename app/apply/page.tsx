@@ -1,3 +1,4 @@
+import { withRequiredRegion } from "@/lib/nomination-fields";
 import type { Metadata } from "next";
 import { db, safeDb } from "@/lib/db";
 import { ApplyFlow, type NomField } from "@/components/apply/apply-flow";
@@ -30,7 +31,7 @@ export default async function ApplyPage() {
 
     const result: Record<string, NomField[]> = {};
     for (const n of noms) {
-      if (Array.isArray(n.formSchema)) result[n.title] = n.formSchema as NomField[];
+      if (Array.isArray(n.formSchema)) result[n.title] = withRequiredRegion(n.formSchema as NomField[]);
     }
     return result;
   }, {} as Record<string, NomField[]>);

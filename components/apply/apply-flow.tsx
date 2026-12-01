@@ -2,7 +2,6 @@
 /* Портирован из Figma Make макета заказчика (адаптирован под Next.js). */
 /* eslint-disable @next/next/no-img-element, @typescript-eslint/no-unused-vars */
 import { useState, useRef, useCallback, useEffect } from "react";
-import { SmartCaptcha, captchaEnabled } from "./smart-captcha";
 import { isEmailAllowed, checkEmailPolicy } from "@/lib/email-policy";
 import { useRouter } from "next/navigation";
 import { submitNomineeApplication } from "@/app/apply/actions";
@@ -11,6 +10,7 @@ import { motion, AnimatePresence } from "motion/react";
 import { NOMINATIONS } from "@/components/landing/dark-landing";
 import { Confetti } from "@/components/apply/confetti";
 import { REGIONS } from "@/lib/regions";
+import { APPLICATION_TEXT_LIMIT, applicationTextLength, applicationTextError } from "@/lib/application-text";
 import { uploadConfig } from "@/lib/upload-config";
 
 // ─── Eligibility ──────────────────────────────────────────────────────────────
@@ -266,6 +266,7 @@ function LargeTextarea({
   accent,
   hint,
   example,
+  preserveOverflow = false,
 }: {
   value: string;
   onChange: (v: string) => void;
@@ -274,6 +275,7 @@ function LargeTextarea({
   accent?: string;
   hint?: string;
   example?: string;
+  preserveOverflow?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   return (
@@ -319,7 +321,8 @@ function LargeTextarea({
         <textarea
           value={value}
           rows={7}
-          onChange={(e) => onChange(e.target.value.slice(0, maxLen))}
+          onChange={(e) => onChange(preserveOverflow ? e.target.value : e.target.value.slice(0, maxLen))}
+          aria-invalid={applicationTextLength(value) > maxLen}
           placeholder={placeholder}
           style={{
             ...INPUT_BASE,
@@ -341,13 +344,13 @@ function LargeTextarea({
             position: "absolute",
             right: 12,
             bottom: 10,
-            color: value.length >= maxLen ? "#ff6b6b" : "#6a6a72",
+            color: applicationTextLength(value) > maxLen ? "#ff6b6b" : "#6a6a72",
             fontSize: 11,
             fontFamily: F,
             pointerEvents: "none",
           }}
         >
-          {value.length}/{maxLen}
+          {applicationTextLength(value)}/{maxLen}
         </span>
       </div>
     </div>
@@ -802,7 +805,8 @@ function DynamicNominationFields({
                 value={values[f.name] ?? ""}
                 onChange={(v) => onValue(f.name, v)}
                 placeholder="Введите ответ…"
-                maxLen={2000}
+                maxLen={APPLICATION_TEXT_LIMIT}
+                preserveOverflow
                 accent={accent}
               />
             ) : f.type === "select" ? (
@@ -1168,7 +1172,6 @@ export function ApplyFlow({ schemas = {} }: { schemas?: Record<string, NomField[
 
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
-  const [captchaToken, setCaptchaToken] = useState("");
   const [previewOpen, setPreviewOpen] = useState(false);
 
   // Подсветка незаполненных обязательных полей (после попытки «Далее»/«Отправить»).
@@ -1322,8 +1325,13 @@ export function ApplyFlow({ schemas = {} }: { schemas?: Record<string, NomField[
       scrollToField(miss[0]);
       return;
     }
-    if (captchaEnabled && !captchaToken) {
-      setSubmitError("Пройдите проверку «я не робот».");
+    const tooLong = schema.find((f) =>
+      (f.type === "text" || f.type === "textarea") &&
+      applicationTextError(f.label, dyn[f.name] ?? ""));
+    if (tooLong) {
+      setSubmitError(applicationTextError(tooLong.label, dyn[tooLong.name] ?? ""));
+      setPage(2);
+      requestAnimationFrame(() => scrollToField(tooLong.name));
       return;
     }
     setSubmitting(true);
@@ -1339,7 +1347,6 @@ export function ApplyFlow({ schemas = {} }: { schemas?: Record<string, NomField[
     fd.set("links", form.links.join("\n"));
     fd.set("consentPersonal", String(form.consentPersonal));
     fd.set("consentTerms", String(form.consentTerms));
-    fd.set("smart-token", captchaToken);
     if (useDynamic) {
       fd.set("dynamic", "1");
       for (const f of schema) {
@@ -2272,7 +2279,7 @@ export function ApplyFlow({ schemas = {} }: { schemas?: Record<string, NomField[
                       value={form.nomRegion}
                       onChange={(v) => set("nomRegion", v)}
                       placeholder="Выберите один из предложенных вариантов"
-                      options={REGIONS}
+                      options={REGIONS.filter((region) => region !== "Другой регион")}
                       accent={accent}
                     />
                   </div>
@@ -2468,12 +2475,6 @@ export function ApplyFlow({ schemas = {} }: { schemas?: Record<string, NomField[
                       ))}
                     </div>
                   </div>
-
-                  {captchaEnabled && (
-                    <div style={{ paddingBottom: 4 }}>
-                      <SmartCaptcha onToken={setCaptchaToken} />
-                    </div>
-                  )}
 
                   {submitError && (
                     <p style={{ color: "#ff6b6b", fontSize: 14, fontFamily: F }}>

@@ -1,5 +1,6 @@
 "use server";
 
+import { parseBirthDate } from "@/lib/birth-date";
 import { db } from "@/lib/db";
 import { auth } from "@/auth";
 import QRCode from "qrcode";
@@ -47,17 +48,9 @@ export async function updateProfile(data: {
     return { ok: false, error: "Введите дату рождения" };
   }
 
-  let birthDate: Date;
-  try {
-    birthDate = new Date(data.birthDate);
-    if (isNaN(birthDate.getTime())) throw new Error();
-    // Проверяем разумный диапазон (1950–2015)
-    const year = birthDate.getFullYear();
-    if (year < 1950 || year > 2015) {
-      return { ok: false, error: "Проверьте дату рождения" };
-    }
-  } catch {
-    return { ok: false, error: "Некорректная дата рождения" };
+  const birthDate = parseBirthDate(data.birthDate);
+  if (!birthDate) {
+    return { ok: false, error: "Введите существующую дату рождения, не позднее сегодняшнего дня." };
   }
 
   try {

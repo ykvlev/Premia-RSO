@@ -239,7 +239,7 @@ model AdminAuditLog {
 // Фича-флаги (управление без деплоя)
 model FeatureFlag {
   id          String   @id @default(cuid())
-  key         String   @unique // например: registration_open, captcha_enabled, vk_enabled
+  key         String   @unique // например: registration_open, vk_enabled
   label       String   // человекочитаемое название
   description String?
   enabled     Boolean  @default(false)

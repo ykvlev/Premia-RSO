@@ -2047,8 +2047,12 @@ function FaqItem({ q, a }: { q: string; a: string }) {
 
 function GeographySection({
   regionCounts,
+  applications,
+  statsSource,
 }: {
   regionCounts?: Record<string, number>;
+  statsSource?: string;
+  applications?: number;
 }) {
   const [showAll, setShowAll] = useState(false);
   const counts = regionCounts ?? {};
@@ -2064,7 +2068,7 @@ function GeographySection({
     .sort((a, b) => (counts[b] ?? 0) - (counts[a] ?? 0));
   const inactive = all.filter((r) => !((counts[r] ?? 0) > 0));
   const activeCount = active.length;
-  const totalApps = Object.values(counts).reduce((s, n) => s + n, 0);
+  const totalApps = applications ?? Object.values(counts).reduce((s, n) => s + n, 0);
   const totalRegions = canon.length;
   const font = "var(--font-onest), sans-serif";
   const plural = (n: number, one: string, few: string, many: string) => {
@@ -2099,7 +2103,8 @@ function GeographySection({
       >
         География премии
       </p>
-      {activeCount > 0 ? (
+      {statsSource && <p style={{ color: "#9a9aa4", marginBottom: 24 }}>{statsSource}</p>}
+      {activeCount > 0 || totalApps > 0 ? (
         <>
           {/* Крупные цифры вместо стены регионов */}
           <div
@@ -2827,6 +2832,7 @@ export type LiveStats = {
   regions: number;
   nominations: number;
   regionCounts?: Record<string, number>;
+  statsSource?: string;
   startAt?: string;
   endAt?: string;
 };
@@ -2851,7 +2857,7 @@ export function DarkLanding({ stats }: { stats?: LiveStats }) {
           />
           <PatternBand />
           <div ref={aboutRef as React.RefObject<HTMLDivElement>}><AboutSection stats={stats} /></div>
-          <GeographySection regionCounts={stats?.regionCounts} />
+          <GeographySection regionCounts={stats?.regionCounts} applications={stats?.applications} statsSource={stats?.statsSource} />
           <NominationsSection sectionRef={nominationsRef} />
           <div ref={stagesRef as React.RefObject<HTMLDivElement>}><StagesSection /></div>
           <FaqSection />

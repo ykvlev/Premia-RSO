@@ -156,7 +156,7 @@ model JuryAssignment {
 2. Общие поля: orgName, inn/ogrn, region, activityField, contactFio, position, phone, email, links.
 3. Спец-поля номинации — **рендер из `formSchema`** (типы: text, textarea, number, select, url, file).
 4. Загрузка файлов → S3, ограничение форматов и размера (из конфига).
-5. Обязательный чекбокс согласия на обработку ПДн + капча (Yandex SmartCaptcha, заглушка если ключа нет).
+5. Обязательный чекбокс согласия на обработку ПДн.
 6. Валидация Zod (обязательность, ИНН 10/12 цифр, email, телефон).
 7. Сабмит → `Application` + `Attachment`, письмо-подтверждение участнику.
 8. Вне окна `startAt..endAt` — форма закрыта, показать заглушку.

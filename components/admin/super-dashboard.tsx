@@ -73,7 +73,6 @@ export type SuperData = {
   };
   features: {
     db: boolean;
-    captcha: boolean;
     telegram: boolean;
     mail: boolean;
     storage: boolean;
@@ -1675,7 +1674,6 @@ export function SuperDashboard({ data }: { data: SuperData }) {
           <Card title="Интеграции и фичи">
             <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
               <FeatureDot on={data.features.db} label="База данных" />
-              <FeatureDot on={data.features.captcha} label="Капча" />
               <FeatureDot on={data.features.telegram} label="Telegram" />
               <FeatureDot on={data.features.mail} label="Почта (SMTP)" />
               <FeatureDot on={data.features.storage} label="Хранилище S3" />

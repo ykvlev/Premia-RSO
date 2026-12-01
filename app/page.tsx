@@ -1,3 +1,4 @@
+import { connection } from "next/server";
 import { DarkLanding } from "@/components/landing/dark-landing";
 import { db, safeDb } from "@/lib/db";
 import { canonicalRegion } from "@/lib/regions";
@@ -5,26 +6,33 @@ import { canonicalRegion } from "@/lib/regions";
 /**
  * Публичный лендинг — тёмный премиум-РСО. Живые счётчики (заявки/регионы/
  * номинации) считаются из БД и передаются в секцию «О премии».
- * Fallback: если БД недоступна — отдаём дефолтные значения.
+ * В dev без БД показываем сообщение о недоступности статистики.
+ * В production ошибки БД обрабатываются общим error boundary.
  */
-export const revalidate = 60;
 
 const DEFAULT_STATS = {
-  applications: 128,
-  nominations: 13,
-  regions: 32,
+  applications: 0,
+  regions: 0,
   regionCounts: {} as Record<string, number>,
+  statsSource: "Статистика временно недоступна",
+  nominations: 13,
   startAt: undefined as string | undefined,
   endAt: undefined as string | undefined,
 };
 
 export default async function Home() {
+  // Read counters for every request, never from a prerendered snapshot.
+  await connection();
   const stats = await safeDb(async () => {
-    const [applications, regionGroups, nominations, season] = await Promise.all([
-      db.application.count(),
-      db.application.groupBy({ by: ["region"], _count: { _all: true } }),
-      db.nomination.count(),
-      db.season.findFirst({ where: { isActive: true }, select: { startAt: true, endAt: true } }),
+    const season = await db.season.findFirst({
+      where: { isActive: true },
+      select: { id: true, startAt: true, endAt: true },
+    });
+    const where = { nomination: { seasonId: season?.id ?? "" } };
+    const [applications, regionGroups, nominations] = await Promise.all([
+      db.application.count({ where }),
+      db.application.groupBy({ by: ["region"], where, _count: { _all: true } }),
+      db.nomination.count({ where: { seasonId: season?.id ?? "" } }),
     ]);
 
     // Схлопываем регионы к каноническим названиям, чтобы дубли из старых заявок
@@ -39,9 +47,10 @@ export default async function Home() {
 
     return {
       applications,
-      nominations,
       regions: Object.keys(regionCounts).length,
       regionCounts,
+      statsSource: "",
+      nominations,
       startAt: season?.startAt.toISOString(),
       endAt: season?.endAt.toISOString(),
     };

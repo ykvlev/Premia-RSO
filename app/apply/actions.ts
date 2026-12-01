@@ -1,6 +1,9 @@
 "use server";
 
 import crypto from "node:crypto";
+import { withRequiredRegion } from "@/lib/nomination-fields";
+import { revalidatePath } from "next/cache";
+import { applicationTextError, normalizeApplicationText } from "@/lib/application-text";
 import { hashSync } from "bcryptjs";
 import { db } from "@/lib/db";
 import {
@@ -9,16 +12,14 @@ import {
   fileFields,
   type FormField,
 } from "@/lib/application-schema";
-import { headers } from "next/headers";
-import { verifyCaptcha } from "@/lib/captcha";
 import { checkEmailPolicy } from "@/lib/email-policy";
 import { sendMail } from "@/lib/mail";
 import { notifyTelegram, tgEscape } from "@/lib/telegram";
-import { rateLimit } from "@/lib/rate-limit";
+import { checkApplicationRateLimit, APPLICATION_RATE_ERROR } from "@/lib/application-rate-limit";
 import { requestIp } from "@/lib/net";
 import { putObject } from "@/lib/storage";
 import { isAllowedMime, uploadConfig } from "@/lib/upload-config";
-import { canonicalRegion } from "@/lib/regions";
+import { canonicalRegion, REGIONS } from "@/lib/regions";
 import { brand } from "@/lib/brand";
 import { measure, recordError } from "@/lib/observability";
 import { auth } from "@/auth";
@@ -39,18 +40,16 @@ function zodErrors(issues: { path: PropertyKey[]; message: string }[]) {
 }
 
 export async function submitApplication(formData: FormData): Promise<SubmitResult> {
-  // ── 0. Антифлуд: не более 5 заявок с одного IP в час ──────────────────
-  if (!rateLimit(`apply:${await requestIp()}`, 5, 60 * 60 * 1000)) {
-    return {
-      ok: false,
-      errors: {},
-      formError: "Слишком много заявок с одного адреса. Попробуйте позже.",
-    };
-  }
-
   // ── 0.1 userId из сессии (связь заявки с профилем) ────────────────────
   const session = await auth();
   const userId = session?.user?.id || null;
+  if (!checkApplicationRateLimit({
+    ip: await requestIp(), userId,
+    email: session?.user?.email ?? String(formData.get("email") ?? ""),
+  })) {
+    return { ok: false, errors: {}, formError: APPLICATION_RATE_ERROR };
+  }
+
 
   // ── 1. Окно приёма (серверная проверка, SPEC §7 п.8) ──────────────────
   const season = await db.season.findFirst({ where: { isActive: true } });
@@ -72,13 +71,7 @@ export async function submitApplication(formData: FormData): Promise<SubmitResul
     return { ok: false, errors: { nominationId: "Выберите номинацию" } };
   }
 
-  // ── 3. Капча (заглушка без ключа) ─────────────────────────────────────
-  const captchaOk = await verifyCaptcha(formData.get("smart-token")?.toString());
-  if (!captchaOk) {
-    return { ok: false, errors: {}, formError: "Проверка капчи не пройдена." };
-  }
-
-  // ── 4. Общие поля ─────────────────────────────────────────────────────
+  // ── 3. Общие поля ─────────────────────────────────────────────────────
   const raw: Record<string, string> = {};
   for (const [k, v] of formData.entries()) {
     if (typeof v === "string") raw[k] = v;
@@ -89,7 +82,7 @@ export async function submitApplication(formData: FormData): Promise<SubmitResul
     consent: raw.consent === "on" || raw.consent === "true",
   });
 
-  // ── 5. Спец-поля номинации из formSchema ──────────────────────────────
+  // ── 4. Спец-поля номинации из formSchema ──────────────────────────────
   const schemaFields = (nomination.formSchema ?? []) as FormField[];
   const payload = buildPayloadSchema(schemaFields).safeParse(raw);
 
@@ -98,7 +91,7 @@ export async function submitApplication(formData: FormData): Promise<SubmitResul
     ...(payload.success ? {} : zodErrors(payload.error.issues)),
   };
 
-  // ── 6. Файлы: обязательность, размер, формат ──────────────────────────
+  // ── 5. Файлы: обязательность, размер, формат ──────────────────────────
   const incoming: { field: FormField; file: File }[] = [];
   for (const f of fileFields(schemaFields)) {
     const value = formData.get(f.name);
@@ -123,7 +116,7 @@ export async function submitApplication(formData: FormData): Promise<SubmitResul
     return { ok: false, errors };
   }
 
-  // ── 7. Загрузка файлов и создание заявки ──────────────────────────────
+  // ── 6. Загрузка файлов и создание заявки ──────────────────────────────
   const attachments: { fieldName: string; filename: string; url: string; size: number; mime: string }[] = [];
   for (const { file } of incoming) {
     const safeName = file.name.replace(/[^\w.\-а-яА-ЯёЁ ]/g, "_");
@@ -152,7 +145,7 @@ export async function submitApplication(formData: FormData): Promise<SubmitResul
     },
   });
 
-  // ── 8. Письмо-подтверждение ───────────────────────────────────────────
+  // ── 7. Письмо-подтверждение ───────────────────────────────────────────
   try {
     await sendMail({
       to: common.data.email,
@@ -175,6 +168,7 @@ export async function submitApplication(formData: FormData): Promise<SubmitResul
     console.error("Не удалось отправить письмо-подтверждение:", e);
   }
 
+  revalidatePath("/");
   return { ok: true, applicationId: application.id };
 }
 
@@ -184,8 +178,9 @@ export type NomineeResult =
 function validateDynamicValue(field: FormField, value: string): string | null {
   if (field.required && !value) return `Заполните поле: ${field.label}`;
   if (!value) return null;
-  if ((field.type === "text" || field.type === "textarea") && value.length > 2000) {
-    return `Поле «${field.label}» не должно превышать 2000 символов`;
+  if (field.type === "text" || field.type === "textarea") {
+    const error = applicationTextError(field.label, value);
+    if (error) return error;
   }
   if (field.type === "number" && !Number.isFinite(Number(value))) {
     return `Поле «${field.label}» должно содержать число`;
@@ -233,16 +228,9 @@ export async function submitNomineeApplication(
   });
   if (!nomination) return { ok: false, error: "Номинация не найдена." };
 
-  // Rate-limit: не более 5 заявок с одного IP в час (защита от флуда)
-  const h = await headers();
-  const ip = (h.get("x-forwarded-for")?.split(",")[0] || h.get("x-real-ip") || "unknown").trim();
-  if (!rateLimit(`apply:${ip}`, 5, 60 * 60 * 1000)) {
-    return { ok: false, error: "Слишком много заявок с одного адреса. Попробуйте позже." };
+  if (!checkApplicationRateLimit({ ip: await requestIp(), userId, email: canonicalEmail })) {
+    return { ok: false, error: APPLICATION_RATE_ERROR };
   }
-
-  // Капча (если настроена SMARTCAPTCHA_SERVER_KEY — иначе проходит)
-  const captchaOk = await verifyCaptcha(formData.get("smart-token")?.toString());
-  if (!captchaOk) return { ok: false, error: "Проверка капчи не пройдена." };
 
   // Политика почты: только российские / корпоративные адреса (не Gmail и т.п.)
   const emailPolicy = checkEmailPolicy(canonicalEmail);
@@ -252,6 +240,10 @@ export async function submitNomineeApplication(
 
   const applicantFio = g("applicantFio");
   const isDynamic = g("dynamic") === "1";
+  const submittedRegion = canonicalRegion(g(isDynamic ? "f_region" : "region"));
+  if (!REGIONS.includes(submittedRegion) || submittedRegion === "Другой регион") {
+    return { ok: false, error: "Выберите субъект Российской Федерации номинанта." };
+  }
   const attachments: { fieldName: string; filename: string; url: string; size: number; mime: string }[] = [];
 
   const saveFile = async (file: File, labelForErr: string, fieldName = "attachment") => {
@@ -280,7 +272,7 @@ export async function submitNomineeApplication(
 
   if (isDynamic) {
     // Официальные поля номинации из formSchema (серверная валидация обязательных).
-    const schemaFields = (nomination.formSchema ?? []) as FormField[];
+    const schemaFields = withRequiredRegion((nomination.formSchema ?? []) as FormField[]);
     const p: Record<string, unknown> = {
       applicantFio,
       howKnew: g("howKnew"),
@@ -293,7 +285,7 @@ export async function submitNomineeApplication(
           if (file instanceof File && file.size > 0) await saveFile(file, f.label, f.name);
           else if (f.required) return { ok: false, error: `Приложите файл: ${f.label}` };
         } else {
-          const v = String(formData.get(`f_${f.name}`) ?? "").trim();
+          const v = normalizeApplicationText(String(formData.get(`f_${f.name}`) ?? ""));
           const fieldError = validateDynamicValue(f, v);
           if (fieldError) return { ok: false, error: fieldError };
           p[f.name] = v;
@@ -306,7 +298,7 @@ export async function submitNomineeApplication(
     const s = (k: string) => (typeof p[k] === "string" ? (p[k] as string) : "");
     orgName = s("orgName") || applicantFio || "—";
     inn = s("orgInn") || "—";
-    region = canonicalRegion(s("region")) || "—";
+    region = submittedRegion;
     contactFio = applicantFio || s("fio") || "—";
     position = null;
     nomineeName = s("fio") || s("orgName") || applicantFio || "—";
@@ -337,7 +329,7 @@ export async function submitNomineeApplication(
     };
     orgName = g("workplace") || fio || "—";
     inn = g("inn") || "—";
-    region = canonicalRegion(g("region")) || "—";
+    region = submittedRegion;
     contactFio = applicantFio || fio || "—";
     position = g("position") || null;
     nomineeName = fio;
@@ -470,5 +462,6 @@ export async function submitNomineeApplication(
     ].join("\n"),
   );
 
+  revalidatePath("/");
   return { ok: true, applicationId: application.id };
 }

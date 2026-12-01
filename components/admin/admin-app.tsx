@@ -3241,7 +3241,7 @@ function ListView({
                   <option value="all">Все номинации</option>
                   {nominationOptions.map(([id, title]) => (
                     <option key={id} value={id}>
-                      {title}
+                      {title} — {apps.filter((a) => a.nomination === id).length}
                     </option>
                   ))}
                 </select>

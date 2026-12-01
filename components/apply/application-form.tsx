@@ -232,7 +232,7 @@ export function ApplicationForm({ nominations }: { nominations: NominationOption
               <option value="" disabled>
                 Выберите регион
               </option>
-              {REGIONS.map((r) => (
+              {REGIONS.filter((region) => region !== "Другой регион").map((r) => (
                 <option key={r} value={r}>
                   {r}
                 </option>

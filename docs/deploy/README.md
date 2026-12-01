@@ -130,7 +130,7 @@ nano .env
 - `NEXTAUTH_URL="https://премиятрудкрут.рф"`
 - `AUTH_SECRET="..."` — сгенерировать: `openssl rand -base64 32`
 - `NODE_ENV="production"`, `SEED_DEV_USERS="false"`
-- SMTP/S3/капча — по мере готовности (можно оставить пустыми на старте).
+- SMTP/S3 — по мере готовности (можно оставить пустыми на старте).
 
 ---
 
