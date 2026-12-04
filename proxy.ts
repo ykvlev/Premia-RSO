@@ -47,6 +47,12 @@ export function proxy(request: NextRequest) {
     /* ban check failure — don't block */
   }
 
+  // ── Поздняя подача: запоминаем ключ в cookie ─────────────────────────────
+  // Ссылка /apply?late=… открывает форму один раз; чтобы ключ не терялся при
+  // переходах («На главную» → «Подать заявку», обновление), кладём его в cookie.
+  const lateKey = request.nextUrl.searchParams.get("late");
+  const rememberLateKey = Boolean(lateKey) && pathname === "/apply";
+
   // ── Request logging ──────────────────────────────────────────────────────
   try {
     const isRsc =
@@ -69,7 +75,18 @@ export function proxy(request: NextRequest) {
   } catch {
     /* журнал не критичен */
   }
-  return NextResponse.next();
+
+  const response = NextResponse.next();
+  if (rememberLateKey && lateKey) {
+    response.cookies.set("late_apply", lateKey, {
+      httpOnly: true,
+      sameSite: "lax",
+      secure: process.env.NODE_ENV === "production",
+      path: "/",
+      maxAge: 60 * 60 * 24 * 30,
+    });
+  }
+  return response;
 }
 
 export const config = {

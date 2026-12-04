@@ -1,6 +1,7 @@
 "use server";
 
 import crypto from "node:crypto";
+import { cookies } from "next/headers";
 import { withRequiredRegion } from "@/lib/nomination-fields";
 import { revalidatePath } from "next/cache";
 import { applicationTextError, normalizeApplicationText } from "@/lib/application-text";
@@ -56,7 +57,9 @@ export async function submitApplication(formData: FormData): Promise<SubmitResul
   // После дедлайна заявка принимается только по секретному ключу
   // поздней подачи (LATE_APPLY_KEY) — публично приём остаётся закрытым.
   const season = await db.season.findFirst({ where: { isActive: true } });
-  const late = isLateApplyKey(formData.get("late"));
+  const late =
+    isLateApplyKey(formData.get("late")) ||
+    isLateApplyKey((await cookies()).get("late_apply")?.value);
   const now = new Date();
   if (!season || now < season.startAt || (now > season.endAt && !late)) {
     return {
@@ -222,7 +225,12 @@ export async function submitNomineeApplication(
     const opens = season.startAt.toLocaleDateString("ru-RU");
     return { ok: false, error: `Приём заявок ещё не открыт. Старт — ${opens}.` };
   }
-  if (now > season.endAt && !isLateApplyKey(formData.get("late"))) {
+  // Ключ поздней подачи приходит из формы (?late=…) или из cookie, которую
+  // ставит proxy при первом заходе по секретной ссылке.
+  const late =
+    isLateApplyKey(formData.get("late")) ||
+    isLateApplyKey((await cookies()).get("late_apply")?.value);
+  if (now > season.endAt && !late) {
     return { ok: false, error: "Приём заявок завершён." };
   }
 
