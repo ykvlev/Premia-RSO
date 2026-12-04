@@ -1399,6 +1399,11 @@ export function ApplyFlow({ schemas = {} }: { schemas?: Record<string, NomField[
       fd.set("additionalInfo", form.additionalInfo);
       if (form.nomPhoto) fd.set("photo", form.nomPhoto);
     }
+    // Поздняя подача: если форма открыта по секретной ссылке /apply?late=…,
+    // передаём ключ на сервер. Для обычных посетителей приём остаётся закрыт.
+    const lateKey = new URLSearchParams(window.location.search).get("late");
+    if (lateKey) fd.set("late", lateKey);
+
     try {
       const res = await submitNomineeApplication(fd);
       if (res.ok) {

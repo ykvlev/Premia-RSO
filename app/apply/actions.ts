@@ -20,6 +20,7 @@ import { requestIp } from "@/lib/net";
 import { putObject } from "@/lib/storage";
 import { isAllowedMime, uploadConfig } from "@/lib/upload-config";
 import { canonicalRegion, REGIONS } from "@/lib/regions";
+import { isLateApplyKey } from "@/lib/late-apply";
 import { brand } from "@/lib/brand";
 import { measure, recordError } from "@/lib/observability";
 import { auth } from "@/auth";
@@ -52,9 +53,12 @@ export async function submitApplication(formData: FormData): Promise<SubmitResul
 
 
   // ── 1. Окно приёма (серверная проверка, SPEC §7 п.8) ──────────────────
+  // После дедлайна заявка принимается только по секретному ключу
+  // поздней подачи (LATE_APPLY_KEY) — публично приём остаётся закрытым.
   const season = await db.season.findFirst({ where: { isActive: true } });
+  const late = isLateApplyKey(formData.get("late"));
   const now = new Date();
-  if (!season || now < season.startAt || now > season.endAt) {
+  if (!season || now < season.startAt || (now > season.endAt && !late)) {
     return {
       ok: false,
       errors: {},
@@ -218,7 +222,9 @@ export async function submitNomineeApplication(
     const opens = season.startAt.toLocaleDateString("ru-RU");
     return { ok: false, error: `Приём заявок ещё не открыт. Старт — ${opens}.` };
   }
-  if (now > season.endAt) return { ok: false, error: "Приём заявок завершён." };
+  if (now > season.endAt && !isLateApplyKey(formData.get("late"))) {
+    return { ok: false, error: "Приём заявок завершён." };
+  }
 
   const g = (k: string) => String(formData.get(k) ?? "").trim();
   const canonicalEmail = (session?.user?.email ?? g("email")).trim().toLowerCase();
