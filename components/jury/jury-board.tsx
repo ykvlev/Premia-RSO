@@ -44,7 +44,15 @@ const STATUS_LABEL: Record<string, string> = Object.fromEntries(
   STATUS.map((s) => [s.key, s.label]),
 );
 
-function JuryCard({ item, perms }: { item: JuryItem; perms: JuryPerms }) {
+function JuryCard({
+  item,
+  perms,
+  showTotals,
+}: {
+  item: JuryItem;
+  perms: JuryPerms;
+  showTotals: boolean;
+}) {
   const [scores, setScores] = useState<Record<string, number>>(() => {
     const init: Record<string, number> = {};
     for (const c of item.criteria) init[c.key] = item.myScores[c.key] ?? 1;
@@ -158,7 +166,7 @@ function JuryCard({ item, perms }: { item: JuryItem; perms: JuryPerms }) {
             Открыть заявку ↗
           </a>
         </div>
-        {perms.score && (
+        {showTotals && (
           <div style={{ textAlign: "right", flexShrink: 0 }}>
             <p style={{ color: "#0804ff", fontSize: 26, fontWeight: 800, margin: 0, lineHeight: 1 }}>
               {total}
@@ -357,7 +365,15 @@ function JuryCard({ item, perms }: { item: JuryItem; perms: JuryPerms }) {
   );
 }
 
-export function JuryBoard({ items, perms }: { items: JuryItem[]; perms: JuryPerms }) {
+export function JuryBoard({
+  items,
+  perms,
+  showTotals,
+}: {
+  items: JuryItem[];
+  perms: JuryPerms;
+  showTotals: boolean;
+}) {
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState<"date" | "nom" | "score">("date");
   const [regionFilter, setRegionFilter] = useState("");
@@ -448,7 +464,7 @@ export function JuryBoard({ items, perms }: { items: JuryItem[]; perms: JuryPerm
             <button type="button" onClick={() => { setQuery(""); setRegionFilter(""); }} style={{ display: "block", margin: "12px auto 0", background: "transparent", border: "1px solid #2a2a32", borderRadius: 999, color: "#9da0ff", padding: "7px 14px", fontFamily: F, cursor: "pointer" }}>Сбросить фильтры</button>
           </div>
         ) : filtered.map((it) => (
-          <JuryCard key={it.id} item={it} perms={perms} />
+          <JuryCard key={it.id} item={it} perms={perms} showTotals={showTotals} />
         ))}
       </div>
     </div>

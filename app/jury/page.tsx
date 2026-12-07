@@ -192,7 +192,7 @@ export default async function JuryPage() {
           </div>
         )}
 
-        <JuryBoard items={items} perms={perms} />
+        <JuryBoard items={items} perms={perms} showTotals={isAdmin} />
       </div>
     </main>
   );

@@ -319,8 +319,12 @@ export default async function CabinetPage() {
                   </a>
                 )}
 
-                {/* Protocol download — available after first evaluation */}
-                {a.evaluations && a.evaluations.length > 0 && (
+                {/* Protocol download — только после объявления результатов:
+                    статус «финалист» или «победитель». До этого баллы
+                    экспертов участнику не показываем. */}
+                {a.evaluations &&
+                  a.evaluations.length > 0 &&
+                  (a.status === "finalist" || a.status === "winner") && (
                   <div style={{ marginTop: 12, alignSelf: "flex-start" }}>
                     <ParticipantProtocolLink
                       application={{
