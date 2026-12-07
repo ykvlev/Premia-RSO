@@ -140,6 +140,23 @@ function JuryCard({ item, perms }: { item: JuryItem; perms: JuryPerms }) {
               {item.phone && <>☎ {item.phone}</>}
             </p>
           )}
+          <a
+            href={`/jury/${item.id}`}
+            target="_blank"
+            rel="noreferrer"
+            style={{
+              display: "inline-block",
+              marginTop: 10,
+              color: "#7a86ff",
+              fontSize: 12.5,
+              fontWeight: 600,
+              fontFamily: F,
+              textDecoration: "underline",
+              textUnderlineOffset: 3,
+            }}
+          >
+            Открыть заявку ↗
+          </a>
         </div>
         {perms.score && (
           <div style={{ textAlign: "right", flexShrink: 0 }}>
