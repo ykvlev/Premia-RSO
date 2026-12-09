@@ -60,6 +60,7 @@ import {
   deleteApplication,
 } from "@/app/admin/actions";
 import { ProtocolPDFButton } from "./protocol-pdf";
+import { ApplyToggle } from "./apply-toggle";
 
 // ─── Nominations ──────────────────────────────────────────────────────────────
 const NOMINATIONS_LIST = [
@@ -3962,6 +3963,8 @@ function Sidebar({
       <a href="/admin/management" style={itemStyle(false)}>
         <ListChecks size={16} /> Управление
       </a>
+
+      <ApplyToggle />
 
       <div style={{ flex: 1 }} />
 

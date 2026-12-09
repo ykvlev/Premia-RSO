@@ -1,6 +1,7 @@
 "use server";
 
 import { requireRole } from "@/lib/auth-helpers";
+import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
 import { sendMail } from "@/lib/mail";
 import { renderBroadcastEmail, renderStatusEmail } from "@/lib/email";
@@ -331,4 +332,76 @@ export async function previewBroadcastEmail(
     : undefined;
   const { html } = renderBroadcastEmail({ name: "Имя Получателя", body: text, deadline });
   return { ok: true, html };
+}
+
+/** Сколько дней приём открывается одной кнопкой (потом можно закрыть вручную). */
+const APPLY_OPEN_DAYS = 30;
+
+export type ApplyStatus =
+  | { ok: true; open: boolean; endAt: string; startAt: string }
+  | { ok: false; error: string };
+
+/** Текущий статус приёма заявок (для переключателя в админке). */
+export async function getApplyStatus(): Promise<ApplyStatus> {
+  await requireRole("admin", "superadmin");
+  const season = await db.season.findFirst({
+    where: { isActive: true },
+    select: { startAt: true, endAt: true },
+  });
+  if (!season) return { ok: false, error: "Нет активного сезона" };
+  const now = Date.now();
+  return {
+    ok: true,
+    open: now >= season.startAt.getTime() && now <= season.endAt.getTime(),
+    startAt: season.startAt.toISOString(),
+    endAt: season.endAt.toISOString(),
+  };
+}
+
+/**
+ * Открыть или закрыть приём заявок одним действием.
+ *
+ * Открытие продлевает конец сезона на APPLY_OPEN_DAYS дней от текущего момента
+ * (если сезон уже открыт — оставляет текущий дедлайн). Закрытие ставит конец
+ * сезона на «сейчас». Всё остальное (лендинг, форма, серверная проверка)
+ * продолжает работать от дат сезона — отдельного флага нет.
+ */
+export async function setApplyOpen(open: boolean): Promise<ApplyStatus> {
+  const session = await requireRole("admin", "superadmin");
+  const season = await db.season.findFirst({
+    where: { isActive: true },
+    select: { id: true, startAt: true, endAt: true },
+  });
+  if (!season) return { ok: false, error: "Нет активного сезона" };
+
+  const now = new Date();
+  const endAt = open
+    ? new Date(now.getTime() + APPLY_OPEN_DAYS * 24 * 60 * 60 * 1000)
+    : now;
+  const startAt = open && season.startAt > now ? new Date(now.getTime() - 60_000) : season.startAt;
+
+  await db.season.update({
+    where: { id: season.id },
+    data: { startAt, endAt },
+  });
+
+  await db.adminAuditLog.create({
+    data: {
+      actor: session.user.email ?? session.user.id,
+      action: open ? "apply_open" : "apply_close",
+      target: season.id,
+      detail: { startAt: startAt.toISOString(), endAt: endAt.toISOString() },
+    },
+  });
+
+  revalidatePath("/");
+  revalidatePath("/apply");
+  revalidatePath("/admin");
+
+  return {
+    ok: true,
+    open,
+    startAt: startAt.toISOString(),
+    endAt: endAt.toISOString(),
+  };
 }

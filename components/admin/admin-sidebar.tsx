@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { signOut } from "next-auth/react";
+import { ApplyToggle } from "./apply-toggle";
 
 const F = "var(--font-onest), sans-serif";
 const MONO = "ui-monospace, SFMono-Regular, Menlo, monospace";
@@ -160,6 +161,8 @@ export function AdminSidebar({
       <Link href="/admin/ranking" style={st(active.ranking)}><IcRank /> Рейтинг</Link>
       <Link href="/admin/protocol" style={st(active.protocol)}><IcDoc /> Протокол</Link>
       <Link href="/admin/mailing" style={st(active.mailing)}><IcMail /> Рассылка</Link>
+
+      <ApplyToggle />
 
       <div style={{ flex: 1 }} />
 
