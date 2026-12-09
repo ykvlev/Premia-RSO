@@ -375,8 +375,11 @@ export async function setApplyOpen(open: boolean): Promise<ApplyStatus> {
   if (!season) return { ok: false, error: "Нет активного сезона" };
 
   const now = new Date();
+  // Открытие: если сезон ещё идёт — не трогаем дедлайн; если закрыт — продлеваем.
   const endAt = open
-    ? new Date(now.getTime() + APPLY_OPEN_DAYS * 24 * 60 * 60 * 1000)
+    ? season.endAt > now
+      ? season.endAt
+      : new Date(now.getTime() + APPLY_OPEN_DAYS * 24 * 60 * 60 * 1000)
     : now;
   const startAt = open && season.startAt > now ? new Date(now.getTime() - 60_000) : season.startAt;
 
