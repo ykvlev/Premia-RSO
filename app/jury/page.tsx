@@ -18,7 +18,14 @@ const F = "var(--font-onest), sans-serif";
 /** Критерии номинации из Json (защитно). Делегирует в lib/scoring. */
 function parseCriteria(raw: unknown): Criterion[] {
   const parsed = parseScoring(raw);
-  return parsed.map((c) => ({ key: c.key, label: c.label, max: c.maxScore, weight: c.weight, step: c.step }));
+  return parsed.map((c) => ({
+    key: c.key,
+    label: c.label,
+    description: c.description,
+    max: c.maxScore,
+    weight: c.weight,
+    step: c.step,
+  }));
 }
 
 /** Кабинет жюри: заявки закреплённых номинаций + выставление баллов. */

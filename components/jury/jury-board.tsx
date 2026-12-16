@@ -5,7 +5,14 @@ import { submitEvaluation, juryUpdateStatus, toggleRecusal } from "@/app/jury/ac
 
 const F = "var(--font-onest), sans-serif";
 
-export type Criterion = { key: string; label: string; max: number; weight?: number; step?: number };
+export type Criterion = {
+  key: string;
+  label: string;
+  description?: string;
+  max: number;
+  weight?: number;
+  step?: number;
+};
 
 export type JuryPerms = {
   score: boolean;
@@ -89,7 +96,7 @@ function JuryCard({
   function setScore(key: string, value: number, max: number, step: number) {
     const inv = 1 / step;
     let v = Math.round(value * inv) / inv;
-    v = Math.max(1, Math.min(max, v));
+    v = Math.max(0, Math.min(max, v));
     const dec = step < 1 ? String(step).split(".")[1]?.length ?? 0 : 0;
     v = Number(v.toFixed(dec));
     setScores((p) => ({ ...p, [key]: v }));
@@ -247,21 +254,28 @@ function JuryCard({
             const weight = c.weight ?? 1;
             return (
               <div key={c.key}>
-                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", marginBottom: 6 }}>
-                  <span style={{ color: "#c8c8d0", fontSize: 13, fontWeight: 600 }}>
-                    {c.label}
-                    {weight !== 1 && <span style={{ color: "#0804ff", fontSize: 11, marginLeft: 6 }}>×{weight}</span>}
-                  </span>
-                  <span style={{ color: "#9a9aa4", fontSize: 13, fontWeight: 700 }}>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 12, marginBottom: 6 }}>
+                  <div style={{ minWidth: 0 }}>
+                    <span style={{ color: "#c8c8d0", fontSize: 13, fontWeight: 600, lineHeight: 1.45 }}>
+                      {c.label}
+                      {weight !== 1 && <span style={{ color: "#0804ff", fontSize: 11, marginLeft: 6 }}>×{weight}</span>}
+                    </span>
+                    {c.description && (
+                      <p style={{ color: "#7a7a84", fontSize: 11.5, lineHeight: 1.5, margin: "4px 0 0" }}>
+                        {c.description}
+                      </p>
+                    )}
+                  </div>
+                  <span style={{ color: "#9a9aa4", fontSize: 13, fontWeight: 700, whiteSpace: "nowrap", flexShrink: 0 }}>
                     {scores[c.key] ?? 0} <span style={{ color: "#4a4a52", fontWeight: 500 }}>/ {c.max}</span>
                   </span>
                 </div>
                 <input
                   id={`score-${item.id}-${c.key}`}
-                  aria-label={`${c.label}, от 1 до ${c.max} баллов`}
+                  aria-label={`${c.label}, от 0 до ${c.max} баллов`}
                   aria-valuetext={`${scores[c.key] ?? 1} из ${c.max}`}
                   type="range"
-                  min={1}
+                  min={0}
                   max={c.max}
                   step={step}
                   value={scores[c.key] ?? 1}

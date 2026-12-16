@@ -1341,7 +1341,7 @@ function DetailView({
     if (!Number.isFinite(v)) return;
     const inv = 1 / step;
     v = Math.round(v * inv) / inv;
-    v = Math.max(1, Math.min(local.scores[i].max, v));
+    v = Math.max(0, Math.min(local.scores[i].max, v));
     const dec = step < 1 ? String(step).split(".")[1]?.length ?? 0 : 0;
     v = Number(v.toFixed(dec));
     const n = v;
@@ -1825,7 +1825,7 @@ function DetailView({
                   <input
                     type="number"
                     value={s.value ?? ""}
-                    min={1}
+                    min={0}
                     max={s.max}
                     step={s.step ?? 1}
                     placeholder="—"
